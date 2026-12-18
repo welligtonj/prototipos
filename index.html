@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jornada carrinho abandonado</title>
+<meta name="claude:search" content="Protótipo interativo da jornada de carrinho abandonado da C&A no WhatsApp. Simula a conversa do usuário em dois cenários, com sacola reconhecida no bot ou não reconhecida, e mostra o fluxo com a validação no bloco P.9.1.6 e o menu CTA para o app ou site. Visual de chat de WhatsApp ao lado de um diagrama de fluxo.">
+<style>
+/* layout: controles e trilha de etapas à esquerda, celular à direita; aba Fluxo com diagrama em colunas */
+:root{--bg:#f4f5f7;--surface:#fff;--text:#1b2430;--muted:#5d6877;--line:#dde1e7;--accent:#1d5fd6;--ok:#1f8a4c;--warn:#b86e00;
+--okbg:#e7f5ec;--accbg:#e6eefc;--warnbg:#fff3dc;--chat:#efeae2;--in:#fff;--out:#d9fdd3;--btn:#0a7f6e;--head:#0b5c4f;
+--display:"Sora","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12161c;--surface:#1b2129;--text:#e8ecf1;--muted:#9aa5b3;--line:#2c3541;--accent:#6f9cf2;--ok:#5cc88a;--warn:#e8b04a;--okbg:#17302300;--accbg:#18243d;--warnbg:#33290f;--chat:#0b141a;--in:#202c33;--out:#005c4b;--btn:#53bdeb;--head:#1f2c34;--okbg:#173023}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12161c;--surface:#1b2129;--text:#e8ecf1;--muted:#9aa5b3;--line:#2c3541;--accent:#6f9cf2;--ok:#5cc88a;--warn:#e8b04a;--okbg:#173023;--accbg:#18243d;--warnbg:#33290f;--chat:#0b141a;--in:#202c33;--out:#005c4b;--btn:#53bdeb;--head:#1f2c34}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--body)}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+h1{font:600 24px/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{font:inherit;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.proto{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+@media (max-width:860px){.proto{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel h2{font:600 13px/1.3 var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.side{display:flex;flex-direction:column;gap:16px}
+.opt{display:flex;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin-bottom:8px}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accbg)}
+.opt input{margin-top:4px}
+.opt b{display:block}.opt span{color:var(--muted);font-size:13px}
+.reset{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:8px 14px;cursor:pointer}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent;color:var(--muted)}
+.steps .n{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);font-size:12px;display:grid;place-items:center;font-weight:600}
+.steps li.done{color:var(--text)}.steps li.done .n{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.on{background:var(--accbg);border-color:var(--accent);color:var(--text)}
+.steps li.on .n{border-color:var(--accent);color:var(--accent)}
+.steps b{display:block;font-weight:600;font-size:14px}.steps small{font-size:12.5px}
+.phone{width:380px;max-width:100%;height:640px;border-radius:26px;border:8px solid #1c2128;background:var(--chat);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+@media (max-width:860px){.phone{margin:0 auto}}
+.ph-head{background:var(--head);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center}
+.av{width:32px;height:32px;border-radius:50%;background:#fff;color:#0b5c4f;font:700 10px/32px var(--display);text-align:center}
+.ph-head b{display:block;font-size:14px;line-height:1.2}.ph-head small{opacity:.8;font-size:11px}
+.chat{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:86%;border-radius:10px;background:var(--in);color:var(--text);padding:7px 10px 6px;font-size:14px;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.12);align-self:flex-start;white-space:pre-line}
+.m.u{align-self:flex-end;background:var(--out)}
+.m.btns{padding-bottom:0;width:86%}
+.m .t{display:block;text-align:right;font-size:10.5px;color:var(--muted);margin-top:2px}
+.rb{display:block;width:calc(100% + 20px);margin:6px -10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--btn);font:600 14px var(--body);padding:10px;cursor:pointer;text-align:center}
+.rb:disabled{opacity:.5;cursor:default}.rb.picked{opacity:1;font-weight:700}
+.rb:hover:not(:disabled){background:rgba(127,127,127,.1)}
+.img{height:150px;border-radius:6px;margin-bottom:6px;background:linear-gradient(135deg,#e7c9cf,#c99aa6);display:flex;align-items:flex-end;padding:8px;color:#5a2433;font:700 13px var(--display)}
+.vid{height:130px;border-radius:6px;background:#1b1f24;margin-bottom:6px;display:grid;place-items:center;color:#fff;position:relative}
+.vid i{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-style:normal}
+.vid small{position:absolute;left:8px;bottom:6px;font-size:11px}
+.note{align-self:center;max-width:92%;text-align:center;font-size:11.5px;padding:5px 10px;border-radius:8px;border:1px dashed var(--muted);color:var(--muted);background:rgba(127,127,127,.08)}
+.note.sim{border-color:var(--ok);color:var(--ok)}.note.nao{border-color:var(--accent);color:var(--accent)}
+.typing{align-self:flex-start;background:var(--in);border-radius:10px;padding:8px 12px;color:var(--muted);font-size:13px}
+.ph-in{display:flex;gap:6px;padding:8px;background:var(--head)}
+.ph-in input{flex:1;border:0;border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
+.ph-in button{border:0;border-radius:50%;width:38px;background:#0a8f7a;color:#fff;cursor:pointer;font-size:16px}
+.ph-in input:disabled{opacity:.6}
+/* fluxo */
+.flow{overflow-x:auto;padding-bottom:8px}
+.fl{min-width:940px;display:flex;flex-direction:column;gap:14px}
+.fr{display:flex;align-items:stretch;gap:0}
+.nd{flex:1;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);font-size:13.5px}
+.nd b{display:block;font-size:13.5px}.nd small{color:var(--muted);font-size:12px}
+.nd.na{background:var(--bg)}.nd.bot{border-color:var(--ok);background:var(--okbg)}
+.nd.dec{border-color:var(--warn);background:var(--warnbg)}.nd.new{border-color:var(--accent);background:var(--accbg)}
+.ar{flex:none;width:26px;display:grid;place-items:center;color:var(--muted)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.col{display:flex;flex-direction:column;gap:8px}
+.col h3{margin:0;font:600 13px var(--display);display:flex;gap:8px;align-items:center}
+.pill{font-size:11px;font-weight:700;border-radius:99px;padding:2px 9px;color:#fff}
+.pill.s{background:var(--ok)}.pill.n{background:var(--accent)}
+.dn{text-align:center;color:var(--muted);line-height:1}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1.5px solid;margin-right:6px;vertical-align:-1px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Jornada carrinho abandonado</h1>
+<p class="sub">Do template de NA até a sacola. A validação do carrinho acontece antes do menu de continuidade, então o usuário nunca precisa clicar duas vezes em "Ver minha sacola".</p>
+<div class="tabs" role="tablist">
+<button role="tab" id="tb-p" aria-selected="true" data-v="prototipo">Protótipo</button>
+<button role="tab" id="tb-f" aria-selected="false" data-v="fluxo">Fluxo</button>
+</div>
+
+<section id="v-prototipo" class="proto">
+<div class="side">
+<div class="panel"><h2>Cenário do usuário</h2>
+<label class="opt"><input type="radio" name="sc" id="sc-a" value="a" checked><div><b>Sacola reconhecida no bot</b><span>CartObj existe e o orderFormId é o mesmo do template.</span></div></label>
+<label class="opt"><input type="radio" name="sc" id="sc-b" value="b"><div><b>Sacola não reconhecida</b><span>CartObj ausente ou orderFormId diferente do template.</span></div></label>
+<button class="reset" id="reset" type="button">Reiniciar conversa</button>
+</div>
+<div class="panel"><h2>Etapa da jornada</h2><ol class="steps" id="steps"></ol></div>
+</div>
+<div class="phone" aria-label="Simulação de conversa no WhatsApp">
+<div class="ph-head"><div class="av">C&amp;A</div><div><b>C&amp;A - Conversacional</b><small>conta comercial</small></div></div>
+<div class="chat" id="chat" aria-live="polite"></div>
+<form class="ph-in" id="form"><input id="msg" type="text" placeholder="Use os botões da conversa" disabled autocomplete="off"><button type="submit" aria-label="Enviar">➤</button></form>
+</div>
+</section>
+
+<section id="v-fluxo" hidden>
+<div class="panel flow"><div class="fl">
+<div class="fr">
+<div class="nd na"><b>Template de NA</b><small>Não perca o desconto na sua sacola. Botão: Quero meu desconto</small></div><div class="ar">➜</div>
+<div class="nd bot"><b>Mensagem do cupom</b><small>COMPRA20, 20% OFF sem valor mínimo</small></div><div class="ar">➜</div>
+<div class="nd bot"><b>Menu: como adicionar?</b><small>Sim ou Não</small></div><div class="ar">➜</div>
+<div class="nd bot"><b>Vídeo</b><small>Como usar o cupom</small></div><div class="ar">➜</div>
+<div class="nd dec"><b>[P.9.1.6] Validação</b><small>CartObj existe e orderFormId igual ao do template?</small></div>
+</div>
+<div class="dn">▼</div>
+<div class="cols">
+<div class="col"><h3><span class="pill s">SIM</span>Sacola reconhecida</h3>
+<div class="nd bot"><b>Menu de continuidade (reply)</b><small>Como prefere continuar? Ver minha sacola ou Buscar mais produtos</small></div>
+<div class="dn">▼ Ver minha sacola</div>
+<div class="nd bot"><b>Sacola no bot</b><small>Fluxo atual, sem mudança. Finalizar compra e Pagar no App/Site</small></div>
+<div class="dn">▼ Buscar mais produtos</div>
+<div class="nd"><b>Onboarding</b></div></div>
+<div class="col"><h3><span class="pill n">NÃO</span>Sacola não reconhecida</h3>
+<div class="nd new"><b>Mensagem CTA única (novo bloco)</b><small>Substitui o menu de continuidade. Botão: Ver minha sacola. URL: link do carrinho enviado na NA. Cupom vem de cupomName</small></div>
+<div class="dn">▼ clique no botão</div>
+<div class="nd new"><b>App ou site da C&amp;A</b><small>Abre o carrinho do template</small></div>
+<div class="dn">▼ qualquer input do usuário</div>
+<div class="nd"><b>Onboarding</b></div></div>
+</div>
+</div>
+<div class="legend"><span><i style="border-color:var(--line);background:var(--bg)"></i>Template de NA</span><span><i style="border-color:var(--ok);background:var(--okbg)"></i>Bot</span><span><i style="border-color:var(--warn);background:var(--warnbg)"></i>Decisão</span><span><i style="border-color:var(--accent);background:var(--accbg)"></i>Novo</span></div>
+</div>
+</section>
+</div>
+
+<script>
+(function(){
+var CUPOM="COMPRA20";
+var $=function(i){return document.getElementById(i)};
+var chat=$("chat"),msg=$("msg"),gen=0,scen="a";
+
+/* abas */
+function view(v){
+  if(v!=="fluxo")v="prototipo";
+  $("v-prototipo").hidden=v!=="prototipo";$("v-fluxo").hidden=v!=="fluxo";
+  $("tb-p").setAttribute("aria-selected",v==="prototipo");$("tb-f").setAttribute("aria-selected",v==="fluxo");
+}
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){location.hash=b.dataset.v;view(b.dataset.v)}});
+window.addEventListener("hashchange",function(){view(location.hash.slice(1))});
+view(location.hash.slice(1));
+
+/* trilha de etapas */
+var STEPS=[
+ ["tpl","Template de NA","Usuário clica em Quero meu desconto"],
+ ["cupom","Mensagem do cupom","COMPRA20, 20% OFF"],
+ ["menu","Menu: como adicionar o cupom?","Sim ou Não"],
+ ["video","Vídeo: Como usar o cupom","Tutorial de 28 segundos"],
+ ["valida","[P.9.1.6] Validação do carrinho","CartObj existe e orderFormId igual?"],
+ ["saida","",""],
+ ["fim","Fim da jornada","Qualquer input leva ao onboarding"]
+];
+function drawSteps(cur){
+  var idx=STEPS.findIndex(function(s){return s[0]===cur});
+  $("steps").innerHTML=STEPS.map(function(s,i){
+    var t=s[1],d=s[2];
+    if(s[0]==="saida"){t=scen==="a"?"Menu de continuidade (reply)":"Mensagem CTA única";d=scen==="a"?"Ver minha sacola abre a sacola no bot":"Botão leva ao app ou site com o link da NA"}
+    var c=i<idx?"done":i===idx?"on":"";
+    return '<li class="'+c+'"><span class="n">'+(i<idx?"✓":i+1)+'</span><div><b>'+t+'</b><small>'+d+'</small></div></li>';
+  }).join("");
+}
+
+/* chat */
+function hhmm(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function down(){chat.scrollTop=chat.scrollHeight}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function add(el){chat.appendChild(el);down();return el}
+function mk(cls,html){var e=document.createElement("div");e.className=cls;e.innerHTML=html;return e}
+function user(t){add(mk("m u",t+'<span class="t">'+hhmm()+' ✓✓</span>'))}
+function note(t,k){add(mk("note "+(k||""),t))}
+async function bot(html,o){
+  o=o||{};var my=gen;
+  var ty=add(mk("typing","digitando…"));
+  await sleep(o.fast?150:650);
+  ty.remove();
+  if(my!==gen)return null;
+  var m=mk("m"+(o.buttons?" btns":""),(o.head||"")+html+'<span class="t">'+hhmm()+'</span>');
+  (o.buttons||[]).forEach(function(b){
+    var x=document.createElement("button");x.type="button";x.className="rb";
+    x.textContent=(b.cta?"⧉ ":"↩ ")+b.label;
+    x.onclick=function(){
+      if(b.cta){b.go();return}
+      m.querySelectorAll(".rb").forEach(function(y){y.disabled=true});x.classList.add("picked");
+      user(b.label);b.go();
+    };
+    m.appendChild(x);
+  });
+  add(m);return m;
+}
+
+/* jornada */
+async function start(){
+  gen++;chat.innerHTML="";msg.disabled=true;msg.placeholder="Use os botões da conversa";
+  drawSteps("tpl");
+  await bot('<div class="img">seu carrinho está te esperando!</div><b>Não perca o desconto na sua sacola C&amp;A</b>\n\nOi, TATIANA! Seus looks favoritos estão te esperando! ✨\n\nQueremos te dar uma ajudinha extra e preparamos um <b>CUPOM DE 20% DE DESCONTO</b>.',
+   {fast:true,buttons:[{label:"Quero meu desconto",go:cupom}]});
+}
+async function cupom(){
+  drawSteps("cupom");
+  if(!await bot("Ebaaa! 🥰\n\nAgora é só adicionar o cupom de desconto <b>"+CUPOM+"</b> no seu carrinho e aproveitar!\n\n🎟️ <i>20% OFF em qualquer compra, sem valor mínimo, válido para vestuário e não cumulativo com outras promoções</i>"))return;
+  drawSteps("menu");
+  await bot("Quer que eu te mostre <b>como adicionar o cupom</b> de desconto na sacola?",{buttons:[{label:"Sim",go:sim},{label:"Não",go:nao}]});
+}
+async function sim(){
+  if(!await bot("Certo, veja no vídeo abaixo como fazer isso."))return;
+  drawSteps("video");
+  if(!await bot('<div class="vid"><i>▶</i><small>0:28</small></div>Como usar o cupom'))return;
+  validar();
+}
+async function nao(){
+  if(!await bot("Tudo bem! 😊"))return;
+  validar();
+}
+async function validar(){
+  drawSteps("valida");
+  var my=gen;await sleep(500);if(my!==gen)return;
+  if(scen==="a"){
+    note("Lógica do bot: CartObj existe e orderFormId igual ao do template. SIM","sim");
+    drawSteps("saida");
+    if(!await bot("Espero que o vídeo tenha te ajudado! 😊"))return;
+    await bot("Como prefere continuar?",{buttons:[{label:"Ver minha sacola",go:sacola},{label:"Buscar mais produtos",go:buscar}]});
+  }else{
+    note("Lógica do bot: CartObj ausente ou orderFormId diferente. NÃO","nao");
+    drawSteps("saida");
+    if(!await bot("Espero que o vídeo tenha te ajudado! 😊\n\nSelecione o botão abaixo para abrir sua sacola no <b>app ou site da C&amp;A</b>, adicionar o cupom <b>"+CUPOM+"</b> e garantir seus <b>20% OFF</b>. ✨\n\nSe preferir buscar mais produtos, é só enviar uma mensagem por aqui.",
+      {buttons:[{label:"Ver minha sacola",cta:true,go:function(){note("Abre o app ou site da C&A com o link do carrinho enviado na NA");fim()}}]}))return;
+  }
+  msg.disabled=false;msg.placeholder="Mensagem";
+}
+async function sacola(){
+  if(!await bot("Sua sacola está pronta! ✅\n\n1 item na sacola\nSubtotal: R$ 229,97",{buttons:[{label:"Finalizar compra",go:pagar}]}))return;
+}
+async function pagar(){
+  if(!await bot("Você pode finalizar sua compra pelo <b>app ou site da C&amp;A</b>, de forma rápida e segura. 🔒\n\nÉ só selecionar o botão abaixo para continuar.",{buttons:[{label:"Pagar no App/Site",cta:true,go:function(){note("Abre o app ou site da C&A");fim()}}]}))return;
+}
+function buscar(){note("Segue para o onboarding");fim()}
+function fim(){drawSteps("fim")}
+
+$("form").onsubmit=function(e){
+  e.preventDefault();var v=msg.value.trim();if(!v||msg.disabled)return;
+  msg.value="";user(v);note("Qualquer input do usuário leva ao onboarding");fim();
+};
+document.querySelectorAll('input[name="sc"]').forEach(function(r){r.onchange=function(){scen=r.value;start()}});
+$("reset").onclick=start;
+start();
+})();
+</script>
+</body>
+</html>
